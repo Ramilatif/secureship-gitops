@@ -13,10 +13,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
     full  = true
   }
 
-  # L'image cloud Ubuntu ne contient pas qemu-guest-agent : Ansible l'installera,
-  # puis on passera enabled à true.
+  # L'agent est installé par le rôle Ansible base (canal virtio activé ici).
   agent {
-    enabled = false
+    enabled = true
   }
 
   cpu {

@@ -1,0 +1,58 @@
+- name: Mettre a jour le systeme
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+
+- name: Installer les paquets de base
+  ansible.builtin.apt:
+    name: [qemu-guest-agent, unattended-upgrades, ufw, curl, ca-certificates]
+    state: present
+
+- name: Activer l'agent invite (Proxmox voit l'IP et eteint proprement)
+  ansible.builtin.service:
+    name: qemu-guest-agent
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Activer les mises a jour de securite automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Fuseau horaire
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Durcir SSH (cle uniquement, pas de root, seulement l'admin)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+      MaxAuthTries 3
+      AllowUsers {{ admin_user }}
+    mode: "0644"
+  notify: Redemarrer SSH
+
+- name: Verifier que la config SSH est valide avant tout redemarrage
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+- name: "Pare-feu : autoriser SSH AVANT d'activer (sinon on s'enferme dehors)"
+  community.general.ufw:
+    rule: limit
+    port: "22"
+    proto: tcp
+
+- name: "Pare-feu : tout bloquer en entree par defaut, puis activer"
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

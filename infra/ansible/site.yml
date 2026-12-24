@@ -1,0 +1,5 @@
+- name: Socle commun a toutes les VM
+  hosts: all
+  become: true
+  roles:
+    - base
