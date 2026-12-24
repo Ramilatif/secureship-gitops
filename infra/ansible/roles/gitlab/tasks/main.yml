@@ -1,0 +1,86 @@
+# --- Swap : filet de sécurité pour les pics mémoire de GitLab ---
+- name: Creer le fichier de swap
+  ansible.builtin.command: fallocate -l {{ gitlab_swap_size }} /swapfile
+  args:
+    creates: /swapfile
+  register: swapfile
+
+- name: Proteger le fichier de swap (lisible par root seulement)
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+
+- name: Formater et activer le swap
+  ansible.builtin.shell: mkswap /swapfile && swapon /swapfile
+  when: swapfile.changed
+
+- name: Swap persistant au redemarrage
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+
+- name: Utiliser le swap en dernier recours seulement
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+
+# --- Dépôt officiel GitLab, vérifié par sa clé de signature ---
+- name: Dossier des cles apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Cle de signature du depot GitLab
+  ansible.builtin.get_url:
+    url: https://packages.gitlab.com/gpg.key
+    dest: /etc/apt/keyrings/gitlab-keyring.asc
+    mode: "0644"
+
+- name: Depot GitLab CE
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/gitlab_gitlab-ce.list
+    content: "deb [signed-by=/etc/apt/keyrings/gitlab-keyring.asc] https://packages.gitlab.com/gitlab/gitlab-ce/ubuntu/ {{ ansible_facts['distribution_release'] }} main\n"
+    mode: "0644"
+
+# --- Config AVANT installation : GitLab démarre directement en mode léger ---
+- name: Dossier de configuration GitLab
+  ansible.builtin.file:
+    path: /etc/gitlab
+    state: directory
+    mode: "0775"
+
+- name: Configuration GitLab
+  ansible.builtin.template:
+    src: gitlab.rb.j2
+    dest: /etc/gitlab/gitlab.rb
+    mode: "0600"
+  notify: Reconfigurer GitLab
+
+- name: "Installer GitLab CE (long, environ 1,3 Go a telecharger)"
+  ansible.builtin.apt:
+    name: gitlab-ce
+    state: present
+    update_cache: true
+
+# --- Pare-feu : HTTP uniquement depuis Tailscale, jamais depuis le LAN ---
+- name: "Pare-feu : HTTP autorise seulement sur l'interface Tailscale"
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "80"
+    proto: tcp
+
+- name: Appliquer la configuration maintenant
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre que GitLab soit pret
+  ansible.builtin.uri:
+    url: http://127.0.0.1/-/readiness
+    status_code: 200
+  register: ready
+  until: ready.status == 200
+  retries: 40
+  delay: 15
+  check_mode: false

@@ -1,0 +1,8 @@
+# Géré par Ansible : toute modification manuelle sera écrasée.
+external_url '{{ gitlab_external_url }}'
+letsencrypt['enable'] = false
+
+# Mode mémoire réduite (doc GitLab "memory-constrained environments")
+puma['worker_processes'] = 0
+sidekiq['concurrency'] = 10
+prometheus_monitoring['enable'] = false

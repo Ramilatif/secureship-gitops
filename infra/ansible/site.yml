@@ -4,3 +4,9 @@
   roles:
     - base
     - tailscale
+
+- name: Forge GitLab
+  hosts: gitlab_servers
+  become: true
+  roles:
+    - gitlab
