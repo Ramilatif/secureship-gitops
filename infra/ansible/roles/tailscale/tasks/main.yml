@@ -1,0 +1,44 @@
+- name: Cle de signature du depot Tailscale
+  ansible.builtin.get_url:
+    url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+
+- name: Depot officiel Tailscale (signe par la cle ci-dessus)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    content: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu {{ ansible_facts['distribution_release'] }} main\n"
+    mode: "0644"
+
+- name: Installer Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+
+- name: Demarrer le service Tailscale
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Etat actuel de Tailscale
+  ansible.builtin.command: tailscale status --json
+  register: ts_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Enroler la VM dans le tailnet (seulement si pas deja connectee)
+  ansible.builtin.command: >
+    tailscale up --reset --authkey={{ tailscale_authkey }} --hostname={{ inventory_hostname }}
+  when: ts_status.rc != 0 or (ts_status.stdout | from_json).BackendState != "Running"
+  register: ts_up
+  failed_when: false
+  no_log: true
+
+- name: Echec d'enrolement (message de Tailscale, sans la cle)
+  ansible.builtin.fail:
+    msg: "{{ ts_up.stderr | regex_replace('tskey-[A-Za-z0-9_-]+', 'tskey-***MASQUE***') }}"
+  when: ts_up.rc is defined and ts_up.rc != 0

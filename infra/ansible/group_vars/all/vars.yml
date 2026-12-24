@@ -1,0 +1,2 @@
+# Indirection : on voit QUELLES variables existent sans voir leur valeur
+tailscale_authkey: "{{ vault_tailscale_authkey }}"
