@@ -37,7 +37,7 @@
       KbdInteractiveAuthentication no
       X11Forwarding no
       MaxAuthTries 3
-      AllowUsers {{ admin_user }}
+      AllowUsers {{ ssh_allowed_users | join(" ") }}
     mode: "0644"
   notify: Redemarrer SSH
 

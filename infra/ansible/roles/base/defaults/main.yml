@@ -1,2 +1,3 @@
 admin_user: rami
 timezone: Europe/Paris
+ssh_allowed_users: ["{{ admin_user }}"]
