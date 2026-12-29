@@ -50,6 +50,47 @@
     state: directory
     mode: "0775"
 
+# --- Certificat HTTPS (doit exister AVANT que GitLab passe en HTTPS) ---
+- name: Dossier des certificats GitLab
+  ansible.builtin.file:
+    path: "{{ gitlab_ssl_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Obtenir le certificat via Tailscale (Let's Encrypt)
+  ansible.builtin.command: >
+    tailscale cert
+    --cert-file {{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.crt
+    --key-file {{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.key
+    {{ gitlab_fqdn }}
+  args:
+    creates: "{{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.crt"
+
+- name: Cle privee lisible par root seulement
+  ansible.builtin.file:
+    path: "{{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.key"
+    mode: "0600"
+
+- name: Service de renouvellement
+  ansible.builtin.template:
+    src: tailscale-cert-renew.service.j2
+    dest: /etc/systemd/system/tailscale-cert-renew.service
+    mode: "0644"
+
+- name: Timer de renouvellement
+  ansible.builtin.copy:
+    src: tailscale-cert-renew.timer
+    dest: /etc/systemd/system/tailscale-cert-renew.timer
+    mode: "0644"
+
+- name: Activer le timer
+  ansible.builtin.systemd_service:
+    name: tailscale-cert-renew.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
 - name: Configuration GitLab
   ansible.builtin.template:
     src: gitlab.rb.j2
@@ -84,3 +125,11 @@
   retries: 40
   delay: 15
   check_mode: false
+
+- name: "Pare-feu : HTTPS autorise seulement sur l'interface Tailscale"
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "443"
+    proto: tcp

@@ -84,3 +84,35 @@
   ansible.builtin.file:
     path: /etc/gitlab-runner/config.toml
     mode: "0600"
+
+- name: URL de GitLab dans la config du runner (passage en HTTPS)
+  ansible.builtin.lineinfile:
+    path: /etc/gitlab-runner/config.toml
+    regexp: '^  url = '
+    line: '  url = "{{ runner_gitlab_url }}"'
+  register: runner_url
+
+- name: Redemarrer le runner si son URL a change
+  ansible.builtin.service:
+    name: gitlab-runner
+    state: restarted
+  when: runner_url.changed
+
+- name: "Pare-feu : HTTPS depuis le reseau Docker vers GitLab"
+  community.general.ufw:
+    rule: allow
+    interface: docker0
+    direction: in
+    from_ip: 172.17.0.0/16
+    port: "443"
+    proto: tcp
+
+- name: "Pare-feu : retirer l'ancienne regle HTTP depuis Docker"
+  community.general.ufw:
+    rule: allow
+    interface: docker0
+    direction: in
+    from_ip: 172.17.0.0/16
+    port: "80"
+    proto: tcp
+    delete: true

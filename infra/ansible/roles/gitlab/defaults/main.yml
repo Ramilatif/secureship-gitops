@@ -1,2 +1,4 @@
-gitlab_external_url: "http://forge.taile05174.ts.net"
+gitlab_fqdn: "forge.taile05174.ts.net"
+gitlab_external_url: "https://{{ gitlab_fqdn }}"
+gitlab_ssl_dir: /etc/gitlab/ssl
 gitlab_swap_size: 4G

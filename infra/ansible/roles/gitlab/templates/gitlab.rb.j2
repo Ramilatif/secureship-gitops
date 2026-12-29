@@ -2,7 +2,12 @@
 external_url '{{ gitlab_external_url }}'
 letsencrypt['enable'] = false
 
-# Mode mémoire réduite (doc GitLab "memory-constrained environments")
+# Certificat obtenu via Tailscale (Let's Encrypt), renouvelé par un timer systemd
+nginx['ssl_certificate']     = "{{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.crt"
+nginx['ssl_certificate_key'] = "{{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.key"
+nginx['redirect_http_to_https'] = true
+
+# Mode mémoire réduite
 puma['worker_processes'] = 0
 sidekiq['concurrency'] = 10
 prometheus_monitoring['enable'] = false

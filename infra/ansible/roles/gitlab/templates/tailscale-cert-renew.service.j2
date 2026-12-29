@@ -1,0 +1,9 @@
+[Unit]
+Description=Renouvelle le certificat Tailscale de GitLab
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tailscale cert --cert-file {{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.crt --key-file {{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.key {{ gitlab_fqdn }}
+ExecStartPost=/bin/chmod 600 {{ gitlab_ssl_dir }}/{{ gitlab_fqdn }}.key
+ExecStartPost=/usr/bin/gitlab-ctl hup nginx
