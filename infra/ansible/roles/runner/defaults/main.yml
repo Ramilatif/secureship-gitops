@@ -1,0 +1,2 @@
+runner_gitlab_url: "http://forge.taile05174.ts.net"
+runner_default_image: "alpine:3.21"

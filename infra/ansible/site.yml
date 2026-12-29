@@ -10,3 +10,9 @@
   become: true
   roles:
     - gitlab
+
+- name: Runner CI
+  hosts: gitlab_servers
+  become: true
+  roles:
+    - runner
